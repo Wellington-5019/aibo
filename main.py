@@ -2,7 +2,11 @@ import os
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
+from prompts import system_prompt
+from call_function import available_functions
+
 import argparse
+
 
 ### open the door with the API key
 load_dotenv()
@@ -30,7 +34,12 @@ messages = [types.Content(role="user", parts=[types.Part(text=args.stupid_little
 def main():
     response = client.models.generate_content(
         model='gemini-2.5-flash', 
-        contents=messages)
+        contents=messages,
+        config=types.GenerateContentConfig( tools=[available_functions],
+                                            system_instruction=system_prompt, 
+                                            temperature=0)
+        
+    )
     if response.usage_metadata is None: raise RuntimeError("no response :(")
     if args.verbose:
         print("User prompt: ", args.stupid_little_ask)
