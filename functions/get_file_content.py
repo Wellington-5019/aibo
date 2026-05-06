@@ -1,5 +1,6 @@
 import os
-from functions.get_files_info import get_files_info
+from google.genai import types
+
 
 def get_file_content(working_directory, file_path):
     try:
@@ -29,4 +30,19 @@ def get_file_content(working_directory, file_path):
         return result
     except Exception as e:
         return f"Error: {e}"
+
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description="reads the contents of a given file, truncated at 10000 characters",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        required=["file_path"],
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="File path, relative to the working directory",
+            ),
+        },
+    ),
+)
     

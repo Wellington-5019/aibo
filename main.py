@@ -1,9 +1,10 @@
 import os
+import sys
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
 from prompts import system_prompt
-from call_function import available_functions
+from call_function import available_functions, call_function
 
 import argparse
 
@@ -32,22 +33,48 @@ messages = [types.Content(role="user", parts=[types.Part(text=args.stupid_little
 
 ### start "conversing"
 def main():
-    response = client.models.generate_content(
-        model='gemini-2.5-flash', 
-        contents=messages,
-        config=types.GenerateContentConfig( tools=[available_functions],
-                                            system_instruction=system_prompt, 
-                                            temperature=0)
+    for _ in range(20):
+        response = client.models.generate_content(
+            model='gemini-2.5-flash-lite', 
+            contents=messages,
+            config=types.GenerateContentConfig( tools=[available_functions],
+                                                system_instruction=system_prompt, 
+                                                temperature=0)  
+        )
+
+        if response.usage_metadata is None: raise RuntimeError("no response :(")
+
+        if len(response.candidates) != 0:
+            for candidate in response.candidates:
+                messages.append(candidate.content)
+
+        if args.verbose:
+            print("User prompt: ", args.stupid_little_ask)
+            print("Prompt tokens: ", response.usage_metadata.prompt_token_count)
+            print("Response tokens: ", response.usage_metadata.candidates_token_count)
+
+        if not response.function_calls:
+            print("Response: \n", response.text, response.function_calls)
+            break
         
-    )
-    if response.usage_metadata is None: raise RuntimeError("no response :(")
-    if args.verbose:
-        print("User prompt: ", args.stupid_little_ask)
-        print("Prompt tokens: ", response.usage_metadata.prompt_token_count)
-        print("Response tokens: ", response.usage_metadata.candidates_token_count)
+        
+        function_call_result = call_function(response.function_calls[0], verbose=args.verbose)
+
+        if function_call_result.parts == None: raise Exception(
+            "Error: function_call_result.parts is None")
+        if function_call_result.parts[0].function_response == None: raise Exception(
+            "Error: function_call_result.parts[0].function_response is None")
+        if function_call_result.parts[0].function_response.response == None: raise Exception(
+            "Error: function_call_result.parts[0].function_response.response is None")
+        function_results = [function_call_result.parts[0].function_response.response]
+
+        if args.verbose:
+            print(f"-> {function_call_result.parts[0].function_response.response}")
+
+        messages.append(types.Content(role="user", parts=function_call_result.parts))
+    else: 
+        print("Error: ran out of dialectic loops")
+        sys.exit(1)
     
-    print("Response: \n", response.text)
-
-
 if __name__ == "__main__":
     main()
