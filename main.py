@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
@@ -72,6 +73,7 @@ def main():
             print(f"-> {function_call_result.parts[0].function_response.response}")
 
         messages.append(types.Content(role="user", parts=function_call_result.parts))
+        # time.sleep(60)
     else: 
         print("Error: ran out of dialectic loops")
         sys.exit(1)
